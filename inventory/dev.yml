@@ -1,0 +1,12 @@
+[nfs]
+172.31.3.2 ansible_user=ec2-user
+
+[webservers]
+172.31.9.208 ansible_user=ec2-user
+172.31.12.132 ansible_user=ec2-user 
+
+[db]
+172.31.12.107 ansible_user=ubuntu
+
+[lb]
+172.31.14.199 ansible_user=ubuntu
