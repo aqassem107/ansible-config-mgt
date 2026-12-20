@@ -1,0 +1,14 @@
+---
+# MySQL configuration
+mysql_enabled_on_startup: true
+mysql_databases:
+  - name: tooling
+    encoding: utf8
+    collation: utf8_general_ci
+
+mysql_users:
+  - name: webaccess
+    host: "172.31.%"
+    priv: "tooling.*:ALL"
+    password: "{{ mysql_webaccess_password }}"
+    state: present

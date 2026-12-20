@@ -1,0 +1,3 @@
+# Ansible Vault secrets
+*.vault
+vault-password-file

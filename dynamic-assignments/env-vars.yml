@@ -1,0 +1,17 @@
+---
+- name: Load environment-specific variables dynamically
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Load variables for the current environment
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../env-vars/{{ inventory_file | basename }}"
+      tags:
+        - always
+
+    - name: Load encrypted environment-specific variables
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../env-vars/{{ inventory_file | basename | regex_replace('\\.yml$', '.vault') }}"
+      tags:
+        - always
+        
