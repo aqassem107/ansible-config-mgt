@@ -1,19 +1,51 @@
+
 pipeline {
     agent any
 
+    environment {
+        ANSIBLE_CONFIG = "${WORKSPACE}/deploy/.ansible.cfg"
+    }
+
     stages {
-        stage('Build') {
+        stage('Initial Cleanup') {
             steps {
-                script {
-                    sh 'echo "Building Stage"'
-                }
+                deleteDir()
             }
         }
-        stage('Test') {
+
+        stage('Checkout SCM') {
             steps {
-                script {
-                    sh 'echo "Testing Stage"'
-                }
+                git branch: 'main',
+                    url: 'https://github.com/aqassem107/ansible-config-mgt.git'
+            }
+        }
+
+        stage('Prepare Ansible') {
+            steps {
+                sh '''
+                    echo "Workspace: ${WORKSPACE}"
+
+                    echo "Current branch:"
+                    git branch --show-current
+
+                    echo "Updating Ansible roles path..."
+                    sed -i "s|^roles_path = .*|roles_path = ${WORKSPACE}/roles|" deploy/.ansible.cfg
+
+                    echo "Ansible configuration:"
+                    ansible --version
+
+                    echo "Changed configuration:"
+                    ansible-config dump --only-changed
+                '''
+            }
+        }
+
+        stage('Run Ansible') {
+            steps {
+                sh '''
+                    echo "Running Ansible against Dev..."
+                    ansible-playbook -i inventory/dev.yml playbooks/site.yml
+                '''
             }
         }
     }
