@@ -42,10 +42,44 @@ pipeline {
 
         stage('Run Ansible') {
             steps {
-                sh '''
-                    echo "Running Ansible against Dev..."
-                    ansible-playbook -i inventory/dev.yml playbooks/site.yml
-                '''
+                withCredentials([
+                    string(
+                        credentialsId: 'ansible-vault-password',
+                        variable: 'ANSIBLE_VAULT_PASSWORD'
+                    ),
+                    file(
+                        credentialsId: 'ansible-dev-vault-file',
+                        variable: 'ANSIBLE_VAULT_FILE'
+                    ),
+                    sshUserPrivateKey(
+                        credentialsId: 'project07-ssh-key',
+                        keyFileVariable: 'SSH_KEY'
+                    )
+                ]) {
+                    sh '''
+                        set -eu
+
+                        VAULT_FILE="${WORKSPACE}/.vault_pass"
+                        ENCRYPTED_VAULT="${WORKSPACE}/env-vars/dev.vault"
+
+                        trap 'rm -f "$VAULT_FILE" "$ENCRYPTED_VAULT"' EXIT
+
+                        umask 077
+                        mkdir -p "${WORKSPACE}/env-vars"
+                        cp "$ANSIBLE_VAULT_FILE" "$ENCRYPTED_VAULT"
+                        chmod 600 "$ENCRYPTED_VAULT"
+                        printf '%s' "$ANSIBLE_VAULT_PASSWORD" > "$VAULT_FILE"
+                        chmod 600 "$VAULT_FILE"
+
+                        echo "Running Ansible against Dev..."
+
+                        ansible-playbook \
+                            -i inventory/dev.yml \
+                            playbooks/site.yml \
+                            --private-key "$SSH_KEY" \
+                            --vault-password-file "$VAULT_FILE"
+                    '''
+                }
             }
         }
     }
