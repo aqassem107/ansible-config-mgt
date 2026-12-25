@@ -1,6 +1,13 @@
 
 pipeline {
     agent any
+    parameters {
+        string(
+            name: 'inventory',
+            defaultValue: 'dev',
+            description: 'Inventory file for the environment to deploy configuration'
+        )
+    }
 
     environment {
         ANSIBLE_CONFIG = "${WORKSPACE}/deploy/.ansible.cfg"
@@ -71,10 +78,10 @@ pipeline {
                         printf '%s' "$ANSIBLE_VAULT_PASSWORD" > "$VAULT_FILE"
                         chmod 600 "$VAULT_FILE"
 
-                        echo "Running Ansible against Dev..."
+                        echo "Running Ansible against ${inventory}..."
 
                         ansible-playbook \
-                            -i inventory/dev.yml \
+                            -i inventory/${inventory}.yml \
                             playbooks/site.yml \
                             --private-key "$SSH_KEY" \
                             --vault-password-file "$VAULT_FILE"
