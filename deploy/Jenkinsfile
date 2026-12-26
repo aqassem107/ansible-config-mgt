@@ -107,7 +107,7 @@ pipeline {
 
                                 echo "Running Ansible against inventory/${ANSIBLE_INVENTORY}.yml"
 
-                                if [ -n "$ANSIBLE_TAGS" ]; then
+                                if [ -n "${ANSIBLE_TAGS:-}" ]; then
                                     ansible-playbook \
                                         -i "inventory/${ANSIBLE_INVENTORY}.yml" \
                                         playbooks/site.yml \
