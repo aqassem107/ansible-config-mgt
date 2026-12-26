@@ -50,16 +50,14 @@ pipeline {
 
         stage('Run Ansible') {
             steps {
-                echo "Jenkins parameter inventory = ${params.inventory}"
+                script {
+                    def selectedInventory = params.inventory?.trim() ?: 'dev'
 
-                withEnv(["INVENTORY=${params.inventory ?: 'dev'}"]) {
+                    if (!(selectedInventory in ['dev'])) {
+                        error("Unsupported inventory: ${selectedInventory}")
+                    }
 
-                    echo "Pipeline environment INVENTORY = ${env.INVENTORY}"
-
-                    sh '''
-                        echo "Shell environment INVENTORY:"
-                        printenv INVENTORY || true
-                    '''
+                    echo "Selected inventory: ${selectedInventory}"
 
                     withCredentials([
                         string(
@@ -75,29 +73,35 @@ pipeline {
                             keyFileVariable: 'SSH_KEY'
                         )
                     ]) {
-                        sh '''
-                            set -eu
+                        withEnv(["ANSIBLE_INVENTORY=${selectedInventory}"]) {
+                            sh '''
+                                set -eu
 
-                            VAULT_FILE="${WORKSPACE}/.vault_pass"
-                            ENCRYPTED_VAULT="${WORKSPACE}/env-vars/dev.vault"
+                                echo "Shell inventory: ${ANSIBLE_INVENTORY}"
 
-                            trap 'rm -f "$VAULT_FILE" "$ENCRYPTED_VAULT"' EXIT
+                                VAULT_FILE="${WORKSPACE}/.vault_pass"
+                                ENCRYPTED_VAULT="${WORKSPACE}/env-vars/dev.vault"
 
-                            umask 077
-                            mkdir -p "${WORKSPACE}/env-vars"
-                            cp "$ANSIBLE_VAULT_FILE" "$ENCRYPTED_VAULT"
-                            chmod 600 "$ENCRYPTED_VAULT"
-                            printf '%s' "$ANSIBLE_VAULT_PASSWORD" > "$VAULT_FILE"
-                            chmod 600 "$VAULT_FILE"
+                                trap 'rm -f "$VAULT_FILE" "$ENCRYPTED_VAULT"' EXIT
 
-                            echo "Running Ansible against ${INVENTORY}..."
+                                umask 077
+                                mkdir -p "${WORKSPACE}/env-vars"
 
-                            ansible-playbook \
-                                -i "inventory/${INVENTORY}.yml" \
-                                playbooks/site.yml \
-                                --private-key "$SSH_KEY" \
-                                --vault-password-file "$VAULT_FILE"
-                        '''
+                                cp "$ANSIBLE_VAULT_FILE" "$ENCRYPTED_VAULT"
+                                chmod 600 "$ENCRYPTED_VAULT"
+
+                                printf '%s' "$ANSIBLE_VAULT_PASSWORD" > "$VAULT_FILE"
+                                chmod 600 "$VAULT_FILE"
+
+                                echo "Running Ansible against inventory/${ANSIBLE_INVENTORY}.yml"
+
+                                ansible-playbook \
+                                    -i "inventory/${ANSIBLE_INVENTORY}.yml" \
+                                    playbooks/site.yml \
+                                    --private-key "$SSH_KEY" \
+                                    --vault-password-file "$VAULT_FILE"
+                            '''
+                        }
                     }
                 }
             }
