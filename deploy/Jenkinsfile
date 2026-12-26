@@ -50,7 +50,17 @@ pipeline {
 
         stage('Run Ansible') {
             steps {
+                echo "Jenkins parameter inventory = ${params.inventory}"
+
                 withEnv(["INVENTORY=${params.inventory ?: 'dev'}"]) {
+
+                    echo "Pipeline environment INVENTORY = ${env.INVENTORY}"
+
+                    sh '''
+                        echo "Shell environment INVENTORY:"
+                        printenv INVENTORY || true
+                    '''
+
                     withCredentials([
                         string(
                             credentialsId: 'ansible-vault-password',
