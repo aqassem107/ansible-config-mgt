@@ -8,6 +8,12 @@ pipeline {
             defaultValue: 'dev',
             description: 'Inventory file for the environment to deploy configuration'
         )
+
+        string(
+            name: 'tags',
+            defaultValue: '',
+            description: 'Ansible tags to execute (leave empty to run all tasks)'
+        )
     }
 
     environment {
@@ -52,12 +58,14 @@ pipeline {
             steps {
                 script {
                     def selectedInventory = params.inventory?.trim() ?: 'dev'
+                    def selectedTags = params.tags?.trim()
 
                     if (!(selectedInventory in ['dev'])) {
                         error("Unsupported inventory: ${selectedInventory}")
                     }
 
                     echo "Selected inventory: ${selectedInventory}"
+                    echo "Selected tags: ${selectedTags ?: 'ALL'}"
 
                     withCredentials([
                         string(
@@ -73,11 +81,15 @@ pipeline {
                             keyFileVariable: 'SSH_KEY'
                         )
                     ]) {
-                        withEnv(["ANSIBLE_INVENTORY=${selectedInventory}"]) {
+                        withEnv([
+                            "ANSIBLE_INVENTORY=${selectedInventory}",
+                            "ANSIBLE_TAGS=${selectedTags}"
+                        ]) {
                             sh '''
                                 set -eu
 
                                 echo "Shell inventory: ${ANSIBLE_INVENTORY}"
+                                echo "Shell tags: ${ANSIBLE_TAGS:-ALL}"
 
                                 VAULT_FILE="${WORKSPACE}/.vault_pass"
                                 ENCRYPTED_VAULT="${WORKSPACE}/env-vars/dev.vault"
@@ -95,11 +107,20 @@ pipeline {
 
                                 echo "Running Ansible against inventory/${ANSIBLE_INVENTORY}.yml"
 
-                                ansible-playbook \
-                                    -i "inventory/${ANSIBLE_INVENTORY}.yml" \
-                                    playbooks/site.yml \
-                                    --private-key "$SSH_KEY" \
-                                    --vault-password-file "$VAULT_FILE"
+                                if [ -n "$ANSIBLE_TAGS" ]; then
+                                    ansible-playbook \
+                                        -i "inventory/${ANSIBLE_INVENTORY}.yml" \
+                                        playbooks/site.yml \
+                                        --private-key "$SSH_KEY" \
+                                        --vault-password-file "$VAULT_FILE" \
+                                        --tags "$ANSIBLE_TAGS"
+                                else
+                                    ansible-playbook \
+                                        -i "inventory/${ANSIBLE_INVENTORY}.yml" \
+                                        playbooks/site.yml \
+                                        --private-key "$SSH_KEY" \
+                                        --vault-password-file "$VAULT_FILE"
+                                fi
                             '''
                         }
                     }
