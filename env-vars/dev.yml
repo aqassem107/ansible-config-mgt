@@ -12,3 +12,6 @@ mysql_users:
     priv: "tooling.*:ALL"
     password: "{{ mysql_webaccess_password }}"
     state: present
+
+# Hide passwords in Ansible output
+mysql_hide_passwords: true
