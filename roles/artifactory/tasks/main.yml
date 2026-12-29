@@ -1,64 +1,58 @@
 ---
-# tasks file for roles/artifactory
-- name: Install PostgreSQL and dependencies
+- name: Install Docker, PostgreSQL and dependencies
   ansible.builtin.apt:
-    name: [postgresql, python3-psycopg2, acl]
+    name: [docker.io, python3-docker, postgresql, python3-psycopg2, acl]
     state: present
     update_cache: true
 
-- name: Create database user 
+- name: Create database user
   become_user: postgres
   community.postgresql.postgresql_user:
     name: "{{ artifactory_db_user }}"
     password: "{{ artifactory_db_password }}"
-  no_log: true 
+  no_log: true
 
-- name: Create database 
+- name: Create database
   become_user: postgres
   community.postgresql.postgresql_db:
     name: "{{ artifactory_db_name }}"
-    owner: "{{ artifactory_db_user }}" 
+    owner: "{{ artifactory_db_user }}"
 
-- name: Add Jfrog GPG Key
-  ansible.builtin.get_url:
-    url: https://release.jfrog.io/artifactory/api/gpg/key/public
-    dest: /etc/apt/keyrings/artifactory.asc 
-    mode: "0644"
-
-- name: Add JFrog repository
-  ansible.builtin.apt_repository:
-    repo: "deb [signed-by=/etc/aptt/keyrings/artifactory.asc] https://release.jfrog.io/artifactory/artifactory-debs xenial main"
-    filename: artifactory 
-
-- name: Install Artifactory OSS 
-  ansible.builtin.apt:
-    name: jfrog-artifactory-oss 
-    state: present 
-    update_cache: true 
+- name: Create data directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "1030"
+    group: "1030"
+    mode: "0750"
+  loop:
+    - "{{ artifactory_data_dir }}"
+    - "{{ artifactory_data_dir }}/etc"
 
 - name: Configure database connection
   ansible.builtin.template:
     src: system.yaml.j2
-    dest: /opt/jfrog/artifactory/var/etc/system.yaml
-    owner: artifactory
-    group: artifactory
+    dest: "{{ artifactory_data_dir }}/etc/system.yaml"
+    owner: "1030"
+    group: "1030"
     mode: "0640"
     force: false
-  no_log: true 
-  notify: Restart artifactory 
+  no_log: true
 
-- name: Start and enable Artifactory 
-  ansible.builtin.systemd:
+- name: Run Artifactory container
+  community.docker.docker_container:
     name: artifactory
+    image: "{{ artifactory_image }}"
     state: started
-    enabled: true 
+    restart_policy: unless-stopped
+    network_mode: host
+    volumes:
+      - "{{ artifactory_data_dir }}:/var/opt/jfrog/artifactory"
 
-- name: Wait until Artifactory respond 
+- name: Wait until Artifactory responds
   ansible.builtin.uri:
     url: http://localhost:8082/artifactory/api/system/ping
-  register: ping 
-  until: ping.status == 200 
-  retries: 30 
+  register: ping
+  until: ping.status == 200
+  retries: 60
   delay: 10
-
-

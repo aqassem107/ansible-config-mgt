@@ -1,7 +1,1 @@
 ---
-# handlers file for roles/artifactory
-- name: Restart artifactory 
-  ansible.builtin.systemd:
-    name: artifactory
-    state: restarted 
-    

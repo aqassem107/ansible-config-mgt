@@ -2,3 +2,5 @@
 # defaults file for roles/artifactory
 artifactory_db_name: artifactory
 artifactory_db_user: artifactory
+artifactory_image: releases-docker.jfrog.io/jfrog/artifactory-oss:7.161.26
+artifactory_data_dir: /opt/artifactory-data
