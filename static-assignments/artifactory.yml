@@ -1,0 +1,6 @@
+---
+- name: Configure Artifactory Server
+  hosts: artifactory 
+  become: true 
+  roles:
+    - artifactory 

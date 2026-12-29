@@ -10,4 +10,7 @@
 
 - name: Database Configuration 
   import_playbook: ../static-assignments/db.yml  
+
+- name: Artifactory Configuration 
+  import_playbook: ../static-assignments/artifactory.yml 
   

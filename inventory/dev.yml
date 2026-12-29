@@ -2,3 +2,6 @@
 [db]
 172.31.2.184 ansible_user=ubuntu 
 
+[artifactory]
+172.31.13.109 ansible_user=ubuntu
+
